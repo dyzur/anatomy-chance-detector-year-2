@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anatomy Exam Probability Calculator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .controls {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .value-display {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 30px 0;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .probability-display {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .prob-card {
+            flex: 1;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            min-width: 150px;
+        }
+        .prob-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .prob-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        .explanation {
+            background: #e3f2fd;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 5px solid #667eea;
+        }
+        .strategy {
+            background: #f3e5f5;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 5px solid #764ba2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Anatomy Exam Success Calculator</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="sem1Topics">Topics to Study from Semester 1 (out of 57):</label>
+                <input type="range" id="sem1Topics" min="0" max="57" value="20">
+                <div class="value-display" id="sem1Value">20 topics</div>
+            </div>
+            <div class="control-group">
+                <label for="sem2Topics">Topics to Study from Semester 2 (out of 39):</label>
+                <input type="range" id="sem2Topics" min="0" max="39" value="30">
+                <div class="value-display" id="sem2Value">30 topics</div>
+            </div>
+        </div>
+
+        <div class="probability-display">
+            <div class="prob-card">
+                <div class="prob-value" id="sem1Prob">75.6%</div>
+                <div class="prob-label">Semester 1 Success</div>
+            </div>
+            <div class="prob-card">
+                <div class="prob-value" id="sem2Prob">65.4%</div>
+                <div class="prob-label">Semester 2 Success</div>
+            </div>
+            <div class="prob-card">
+                <div class="prob-value" id="overallProb">70.5%</div>
+                <div class="prob-label">Overall Success</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="probabilityChart"></canvas>
+        </div>
+
+        <div class="explanation">
+            <h3>📊 How This Works</h3>
+            <p><strong>Your Exam Format:</strong></p>
+            <ul>
+                <li>Random selection of either Semester 1 OR Semester 2</li>
+                <li>You get 2 random essay topics from the selected semester</li>
+                <li>You choose 1 of those 2 essays to write</li>
+            </ul>
+            <p><strong>Success Condition:</strong> You need to know at least 1 of the 2 essays presented to you.</p>
+        </div>
+
+        <div class="strategy" id="strategy">
+            <h3>🎯 Strategic Recommendation</h3>
+            <p id="strategyText">Adjust the sliders above to see your success probabilities and get personalized recommendations!</p>
+        </div>
+    </div>
+
+    <script>
+        // Calculate probability of knowing at least 1 out of 2 essays
+        function calculateProbability(knownTopics, totalTopics) {
+            if (knownTopics >= totalTopics) return 1.0;
+            if (knownTopics <= 0) return 0.0;
+            
+            // Probability of knowing 0 out of 2 essays
+            const unknownTopics = totalTopics - knownTopics;
+            const totalPairs = totalTopics * (totalTopics - 1) / 2;
+            const unknownPairs = unknownTopics * (unknownTopics - 1) / 2;
+            const probKnow0 = unknownPairs / totalPairs;
+            
+            // Probability of knowing at least 1
+            return 1 - probKnow0;
+        }
+
+        // Chart setup
+        const ctx = document.getElementById('probabilityChart').getContext('2d');
+        let chart;
+
+        function updateChart() {
+            const sem1Topics = parseInt(document.getElementById('sem1Topics').value);
+            const sem2Topics = parseInt(document.getElementById('sem2Topics').value);
+
+            // Generate data for the chart
+            const sem1Data = [];
+            const sem2Data = [];
+            const labels = [];
+
+            for (let i = 0; i <= Math.max(57, 39); i++) {
+                labels.push(i);
+                if (i <= 57) {
+                    sem1Data.push(calculateProbability(i, 57) * 100);
+                } else {
+                    sem1Data.push(null);
+                }
+                if (i <= 39) {
+                    sem2Data.push(calculateProbability(i, 39) * 100);
+                } else {
+                    sem2Data.push(null);
+                }
+            }
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Semester 1 (57 topics)',
+                        data: sem1Data,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        pointRadius: 0,
+                        pointHoverRadius: 5
+                    }, {
+                        label: 'Semester 2 (39) topics)',
+                        data: sem2Data,
+                        borderColor: '#764ba2',
+                        backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                        tension: 0.4,
+                        pointRadius: 0,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Success Probability (%)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Number of Topics Studied'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Success Probability vs Topics Studied'
+                        },
+                        legend: {
+                            display: true
+                        }
+                    },
+                    elements: {
+                        point: {
+                            hoverRadius: 8
+                        }
+                    }
+                }
+            });
+
+            // Add vertical lines for current selections
+            chart.options.plugins.annotation = {
+                annotations: {
+                    sem1Line: {
+                        type: 'line',
+                        xMin: sem1Topics,
+                        xMax: sem1Topics,
+                        borderColor: '#667eea',
+                        borderWidth: 3,
+                        borderDash: [5, 5]
+                    },
+                    sem2Line: {
+                        type: 'line',
+                        xMin: sem2Topics,
+                        xMax: sem2Topics,
+                        borderColor: '#764ba2',
+                        borderWidth: 3,
+                        borderDash: [5, 5]
+                    }
+                }
+            };
+        }
+
+        function updateValues() {
+            const sem1Topics = parseInt(document.getElementById('sem1Topics').value);
+            const sem2Topics = parseInt(document.getElementById('sem2Topics').value);
+
+            document.getElementById('sem1Value').textContent = `${sem1Topics} topics`;
+            document.getElementById('sem2Value').textContent = `${sem2Topics} topics`;
+
+            const sem1Prob = calculateProbability(sem1Topics, 57);
+            const sem2Prob = calculateProbability(sem2Topics, 39);
+            const overallProb = (sem1Prob + sem2Prob) / 2; // Assuming 50/50 chance of each semester
+
+            document.getElementById('sem1Prob').textContent = `${(sem1Prob * 100).toFixed(1)}%`;
+            document.getElementById('sem2Prob').textContent = `${(sem2Prob * 100).toFixed(1)}%`;
+            document.getElementById('overallProb').textContent = `${(overallProb * 100).toFixed(1)}%`;
+
+            // Strategy recommendation
+            let strategyText = "";
+            const totalTopics = sem1Topics + sem2Topics;
+            
+            if (overallProb >= 0.85) {
+                strategyText = `🎉 Excellent strategy! With ${totalTopics} total topics studied, you have a strong ${(overallProb * 100).toFixed(1)}% chance of success. This gives you good confidence for the exam.`;
+            } else if (overallProb >= 0.70) {
+                strategyText = `✅ Good strategy! Your ${(overallProb * 100).toFixed(1)}% success rate is reasonable. Consider if you can study a few more topics to boost your confidence.`;
+            } else if (overallProb >= 0.50) {
+                strategyText = `⚠️ Moderate risk. Your ${(overallProb * 100).toFixed(1)}% success rate means roughly 1 in 2 chance of having a topic you know well. Consider focusing more on one semester.`;
+            } else {
+                strategyText = `🚨 High risk strategy. ${(overallProb * 100).toFixed(1)}% success rate is quite low. Strongly recommend focusing on fewer topics but knowing them very well, especially from Semester 1 (fewer total topics).`;
+            }
+
+            if (Math.abs(sem1Prob - sem2Prob) > 0.2) {
+                strategyText += ` Consider rebalancing - there's a big difference between your semester success rates.`;
+            }
+
+            document.getElementById('strategyText').textContent = strategyText;
+        }
+
+        // Event listeners
+        document.getElementById('sem1Topics').addEventListener('input', () => {
+            updateValues();
+            updateChart();
+        });
+
+        document.getElementById('sem2Topics').addEventListener('input', () => {
+            updateValues();
+            updateChart();
+        });
+
+        // Initialize
+        updateValues();
+        updateChart();
+    </script>
+</body>
+</html>
